@@ -32,6 +32,12 @@ for Sample B, in both cases to about 1% residual error:
 
 ![EIS example](screenshots/eis_example.png)
 
+The application itself. Files are sorted into LSV, CV and EIS automatically; each row can
+be renamed, retyped, trimmed or faded by double-clicking it, and the results appear in the
+log at the bottom as the figures are written:
+
+![Application window](screenshots/app_window.png)
+
 ## Features
 
 ### Linear sweep voltammetry
