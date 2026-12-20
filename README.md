@@ -14,6 +14,24 @@ Written in Python with a tkinter interface. Reads `.dat`, `.txt`, `.csv` and `.x
 files; potential, current, cycle and frequency columns are detected automatically from
 the column headers.
 
+## Example output
+
+Both figures below were produced by EchemPlotter from synthetic test data.
+
+Oxygen evolution polarization curves in the usual form: potential converted to RHE,
+two samples compared against a RuO₂ benchmark and the bare substrate, with a dashed
+guide line at the 10 mA cm⁻² at which the overpotential is quoted. EchemPlotter reports
+264 mV for Sample A, 299 mV for RuO₂, 309 mV for Sample B and 424 mV for the bare
+substrate:
+
+![LSV example](screenshots/lsv_example.png)
+
+Nyquist plot with the fitted Rs + (Rct ∥ CPE) response drawn through the measured points.
+The fit returns Rs = 2.9 Ω and Rct = 21.7 Ω for Sample A, and Rs = 3.1 Ω and Rct = 77.7 Ω
+for Sample B, in both cases to about 1% residual error:
+
+![EIS example](screenshots/eis_example.png)
+
 ## Features
 
 ### Linear sweep voltammetry
@@ -59,6 +77,7 @@ Range trimming is applied after the baseline, so cutting a curve never changes i
 ### Output
 
 - Figures laid out to match a fixed Origin geometry, so every figure in a paper agrees
+- Dashed reference lines at chosen current densities, for the 10 mA cm⁻² convention
 - Per-curve transparency, and a legend that can be dragged into place and whose position
   is then reused for later plots
 - Processed data written back in the same layout as the original file, so it can be
