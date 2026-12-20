@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: "EchemPlotter"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - given-names: Amin
+    family-names: Bagheri
+    email: mohamadaminbagheriiii@gmail.com
+    affiliation: "University of Tehran"
+repository-code: "https://github.com/aminb18/EchemPlotter"
+abstract: >-
+  A desktop application that turns raw potentiostat output into
+  publication-ready electrochemistry figures. Handles reference-electrode
+  conversion to RHE, iR compensation, automated baseline correction and
+  overpotential extraction for linear sweep voltammetry, cycle selection
+  for cyclic voltammetry, and Nyquist plots with Rs + (Rct || CPE)
+  equivalent-circuit fitting for electrochemical impedance spectroscopy.
+keywords:
+  - electrochemistry
+  - electrocatalysis
+  - linear sweep voltammetry
+  - cyclic voltammetry
+  - electrochemical impedance spectroscopy
+  - oxygen evolution reaction
+  - hydrogen evolution reaction
+  - python
+license: GPL-3.0-or-later
+version: "2026.12.20"
+date-released: "2026-12-20"
