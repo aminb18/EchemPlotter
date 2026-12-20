@@ -17,7 +17,7 @@ Requirements:  pip install numpy matplotlib openpyxl
 
 import math
 
-VERSION = "2026-12-06b"               # must match echem_app.py
+VERSION = "2026-12-20"               # must match echem_app.py
 import os
 import re
 
@@ -116,6 +116,12 @@ TRANSPARENCY_FILES = {}           # e.g. {"1 mV/s": 40}
 # or (x, y) = upper-left corner of the legend as a fraction of the plot frame (0..1), e.g. (0.55, 0.40)
 LEGEND_POS = "top left"
 COLORS = ["#3333ff", "#f26d6d", "#000000", "#16a34a", "#ff8c00", "#8b2be2", "#00a3b5", "#c71585"]
+
+# ---- Reference lines (LSV and CV) ----
+# Horizontal dashed guide lines at the given currents, in plot units, e.g. [10] for the
+# 10 mA cm-2 at which the OER overpotential is normally quoted. The sign follows the
+# curves, so HER data gets the line at -10. Lines outside the y range are not drawn.
+REFERENCE_LINES = []
 
 # ---- EIS (Nyquist plot, as in papers: Z' vs -Z'', markers, fitted Rs + (Rct || CPE) curve) ----
 EIS_HIDE_INDUCTIVE = True         # leave out points with -Z'' < 0 (inductive high-frequency end)
@@ -783,6 +789,14 @@ def draw(traces, keep_open=False):
     # top and right: plain frame lines, no ticks
     for lab in ax.get_xticklabels() + ax.get_yticklabels():
         lab.set_fontweight("bold")
+
+    if not eis and REFERENCE_LINES:                  # e.g. the 10 mA cm-2 line on an OER plot
+        negative = all(t["y"][-1] < 0 for t in traces)
+        for v in REFERENCE_LINES:
+            level = -abs(v) if negative else v
+            if yr[0] <= level <= yr[1]:
+                ax.axhline(level, color="0.45", lw=z['frame'] * 0.7 * pt,
+                           ls=(0, (6, 5)), zorder=0.5)
 
     unit = {"A": "A", "mA": "mA", "uA": "µA"}[CURRENT_UNIT_ON_PLOT]
     auto_x = "Potential Vs. RHE (V)" if (MODE == "lsv" and TO_RHE) else "Potential (V)"

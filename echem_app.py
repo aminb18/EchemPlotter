@@ -49,7 +49,7 @@ def _load_plotter():
 
 
 ep = _load_plotter()
-APP_VERSION = "2026-12-06b"
+APP_VERSION = "2026-12-20"
 if getattr(ep, "VERSION", None) != APP_VERSION:
     _r = tk.Tk(); _r.withdraw()
     messagebox.showerror("Old echem_plotter.py",
@@ -78,6 +78,7 @@ DEFAULTS = {
     "x_title_lsv": "", "x_title_cv": "Potential Vs. Ag/AgCl (V)", "y_title": "",
     "xmin": "", "xmax": "", "xstep": "", "ymin": "", "ymax": "", "ystep": "",
     "lw": "4", "fig_w": "960", "fig_h": "730", "square": False, "origin": True, "transp": "0", "legend_pos": "top left", "legend_xy": "", "export": True,
+    "reflines": "",
     "eis_hide": True, "eis_fit": True, "eis_equal": True, "eis_xmax": "",
 }
 
@@ -193,6 +194,9 @@ class App(tk.Tk):
         self.var("legend_xy")
         ttk.Label(g, text="Tip: drag the legend with the mouse in the plot window, then press Save.",
                   foreground="#555").grid(row=9, column=0, columnspan=2, sticky="w", **pad)
+        row(g, 10, "Reference lines (current)", ttk.Entry(g, textvariable=self.var("reflines"), width=16))
+        ttk.Label(g, text="Dashed guide lines, e.g. 10 for the current the overpotential is quoted at.",
+                  foreground="#555").grid(row=11, column=0, columnspan=2, sticky="w", **pad)
         ttk.Checkbutton(sz, text="Square plot", variable=self.var("square", tk.BooleanVar)).grid(row=0, column=6, padx=(10, 2))
         ttk.Checkbutton(g, text="Save processed data files (same layout as the originals)",
                         variable=self.var("export", tk.BooleanVar)).grid(row=5, column=0, columnspan=2, sticky="w", **pad)
@@ -393,6 +397,8 @@ class App(tk.Tk):
         ep.EIS_EQUAL_AXES = bool(g.get("eis_equal", True))
         ep.EIS_XMAX = num(g.get("eis_xmax", ""))
         ep.TRANSPARENCY = max(0.0, min(100.0, num(g.get("transp", "0"), 0.0)))
+        ep.REFERENCE_LINES = [x for x in (num(s) for s in
+                              str(g.get("reflines", "")).replace(";", ",").split(",")) if x is not None]
         lp = g.get("legend_pos", "top left")
         xy = [num(s) for s in str(g.get("legend_xy", "")).split(",")]
         ep.LEGEND_POS = (tuple(xy) if lp.startswith("custom") and len(xy) == 2 and None not in xy
