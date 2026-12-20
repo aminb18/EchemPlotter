@@ -14,6 +14,15 @@ Written in Python with a tkinter interface. Reads `.dat`, `.txt`, `.csv` and `.x
 files; potential, current, cycle and frequency columns are detected automatically from
 the column headers.
 
+## Download
+
+A ready-to-run Windows executable is on the
+[Releases page](https://github.com/aminb18/EchemPlotter/releases/latest) — no Python
+installation needed. Download `Echem.Plotter.exe`, put it anywhere and double-click it.
+It is unsigned, so Windows SmartScreen may warn the first time it runs.
+
+To run from the source instead, see [Installation](#installation).
+
 ## Example output
 
 Both figures below were produced by EchemPlotter from synthetic test data.
@@ -119,6 +128,19 @@ the Desktop and in the Start menu.
 Amin Bagheri — M.Sc. student in Physical Chemistry, University of Tehran
 mohamadaminbagheriiii@gmail.com
 
+## Citing
+
+If this software is used in work that is published, please cite it. GitHub builds a
+ready-made citation from [CITATION.cff](CITATION.cff) under "Cite this repository" in the
+sidebar.
+
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+GNU General Public License v3.0 or later — see [LICENSE](LICENSE).
+
+In short: the software may be used, studied, changed and redistributed freely, but any
+redistributed version — modified or not — must stay under the same licence, must keep the
+original copyright notice, and must make its source code available. It cannot be taken
+into a closed-source or proprietary product.
+
+Copyright © 2026 Amin Bagheri.
