@@ -1,0 +1,99 @@
+# EchemPlotter
+
+A desktop application that turns raw potentiostat files into publication-ready
+electrochemistry figures and the numbers that go with them.
+
+Measurements come off the instrument as plain text tables that still need
+reference-electrode conversion, iR correction, baseline treatment and consistent
+formatting before they can go into a paper. Doing that by hand for every sample in a
+catalyst study is slow and easy to get subtly wrong — a different baseline choice here,
+a rounding difference there. EchemPlotter puts the whole procedure in one place, so a
+full set of LSV, CV and EIS measurements is processed the same way every time.
+
+Written in Python with a tkinter interface. Reads `.dat`, `.txt`, `.csv` and `.xlsx`
+files; potential, current, cycle and frequency columns are detected automatically from
+the column headers.
+
+## Features
+
+### Linear sweep voltammetry
+
+- Conversion to the reversible hydrogen electrode from Ag/AgCl (saturated, 3 M, 1 M),
+  SCE, Hg/HgO or Hg/Hg₂SO₄, using either the 0.0592 V/pH slope or the exact
+  temperature-dependent Nernst slope
+- iR compensation from a given series resistance and compensation percentage
+- Current density from the electrode area
+- Several measurements overlaid on one figure
+- Potential at any chosen current, interpolated between data points, reported together
+  with the nearest measured point and its line number in the original file
+- Overpotential against the OER (1.23 V) or HER (0 V) equilibrium potential
+
+### Cyclic voltammetry
+
+- The last complete cycle, a chosen cycle number, or all cycles
+- Cycles found from a cycle column when the file has one, otherwise from the turning
+  points of the potential
+
+### Baseline correction
+
+- **Minimal** — a bisection search for the smallest fraction of the baseline that still
+  brings the redox peak below a chosen current, so no more is subtracted than necessary
+- **Anchor points** — a full monotone cubic (Fritsch–Carlson) baseline through
+  automatically placed anchors below the catalytic rise
+- **Constant or linear** over a given potential window
+- **HER alignment** — the lowest-scan-rate curve is taken as the reference and the other
+  curves are shifted onto it in the flat region before the HER onset
+
+Range trimming is applied after the baseline, so cutting a curve never changes its shape.
+
+### Electrochemical impedance spectroscopy
+
+- Nyquist plots in publication format: Z′ against −Z″, one marker style per sample,
+  equal scaling on both axes so semicircles stay round, inductive points optionally hidden
+- Equivalent-circuit fitting to Rs + (Rct ∥ CPE) by Levenberg–Marquardt, implemented
+  directly on NumPy with no SciPy dependency
+- Outlier points removed by clicking them in the plot window, with undo and restore-all;
+  the fit and the reported Rs and Rct update immediately
+- Fit parameters and the fitted curve written to a `_EIS_fit.txt` report
+
+### Output
+
+- Figures laid out to match a fixed Origin geometry, so every figure in a paper agrees
+- Per-curve transparency, and a legend that can be dragged into place and whose position
+  is then reused for later plots
+- Processed data written back in the same layout as the original file, so it can be
+  re-plotted anywhere
+- Settings remembered between sessions
+
+## Installation
+
+Requires Python 3.8 or later with tkinter.
+
+```
+pip install -r requirements.txt
+```
+
+Then either run `python echem_app.py`, or double-click **Echem Plotter.bat** on Windows.
+
+To build a standalone Windows executable, run **Build EXE.bat**; it installs PyInstaller
+if needed and writes `dist/Echem Plotter.exe`. **Create Shortcut.bat** puts shortcuts on
+the Desktop and in the Start menu.
+
+## Usage
+
+1. **Add files...** — LSV, CV and EIS files are sorted automatically; double-click a row
+   to rename its legend entry, switch its type, toggle its baseline, trim its range or
+   set its transparency.
+2. Set the reference electrode, electrolyte, units, iR compensation and baseline mode.
+3. **Process & Plot**. Results appear in the log and one figure opens per measurement type.
+4. For EIS, click any outlier to remove it and refit.
+5. **Save PNG and data**.
+
+## Author
+
+Amin Bagheri — M.Sc. student in Physical Chemistry, University of Tehran
+mohamadaminbagheriiii@gmail.com
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
