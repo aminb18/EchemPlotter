@@ -431,7 +431,7 @@ window to higher current and try again.
 
 ### Which points are used
 
-Only the final rising branch of the curve. The program walks back from the end of a
+Only the part of the curve that is still rising, and only the final rising branch of it. The program walks back from the end of a
 smoothed copy of the curve, following the running minimum, and stops where the current
 climbs clearly again — the far side of a redox wave. Everything before that index is
 excluded.
@@ -445,6 +445,13 @@ window gives 63, and 10–100 gives 48.9.
 
 Some groups avoid the problem in the measurement instead, by recording the LSV as a
 reverse scan from high to low potential so that the oxidation current never interferes.
+
+The other end is cut off as well. When the instrument hits its compliance limit, or the
+electrode runs into a mass-transport limit, the current stops rising while the potential
+keeps climbing. Those points stack on top of each other in a Tafel plot -- one current,
+many overpotentials -- and a least-squares fit that includes them comes out too steep. On
+a test curve with a true slope of 48 mV dec-1 whose last 200 points were clipped flat,
+including them returned 59 mV dec-1. They are left out.
 
 ### What the number does and does not tell you
 
