@@ -765,6 +765,28 @@ def catalytic_sign(y):
     return float(np.mean(y[-m:])) < 0
 
 
+def rising_end(j, tol=0.02):
+    """Index where the current stops increasing -- the start of a plateau.
+
+    A compliance limit on the instrument, or a mass-transport limit on the electrode,
+    flattens the end of the sweep: the potential keeps climbing while the current does
+    not.  Those points sit on top of each other in a Tafel plot, one current and many
+    overpotentials, and a least-squares fit that includes them is dragged steeper.  A
+    short run near the maximum is just the ordinary end of a rising curve, so a plateau
+    is only called when it is long enough to matter."""
+    n = len(j)
+    if n < 20:
+        return n
+    jm = float(np.max(j))
+    if not jm > 0:
+        return n
+    thr = jm * (1.0 - tol)
+    k = n
+    while k > 1 and j[k - 1] >= thr:
+        k -= 1
+    return k if (n - k) > max(5, n // 100) else n
+
+
 def last_run(sel, gap=3):
     """Keeps only the final contiguous block of a boolean selection, so that a window
     of current satisfied once on a redox peak and again on the catalytic rise returns
@@ -796,8 +818,9 @@ def tafel(t, lo=None, hi=None):
     j = np.abs(y)
     eta = np.abs(x - e_eq) * 1000.0                      # mV
     b0 = catalytic_branch(j)
+    e0 = rising_end(j)
     sel = np.zeros(len(j), bool)
-    sel[b0:] = True
+    sel[b0:e0] = True
     sel &= (j >= lo) & (j <= hi) & (j > 0)
     sel = last_run(sel)
     if sel.sum() < TAFEL_MIN_POINTS:
