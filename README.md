@@ -1,5 +1,7 @@
 # EchemPlotter
 
+![EchemPlotter](screenshots/infographic.png)
+
 A desktop application that turns raw potentiostat files into publication-ready
 electrochemistry figures and the numbers that go with them.
 
@@ -122,6 +124,10 @@ the Desktop and in the Start menu.
 3. **Process & Plot**. Results appear in the log and one figure opens per measurement type.
 4. For EIS, click any outlier to remove it and refit.
 5. **Save PNG and data**.
+
+Every setting is described in the [user manual](MANUAL.md), along with what each one does
+to the numbers, the file formats the program accepts, and the equations behind the
+conversions and fits.
 
 ## Author
 
