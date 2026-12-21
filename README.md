@@ -43,6 +43,11 @@ for Sample B, in both cases to about 1% residual error:
 
 ![EIS example](screenshots/eis_example.png)
 
+The same four curves as a Tafel plot, each fitted over 10 to 100 mA cm⁻² and drawn to
+the convention used in the literature, with each slope written along its own line:
+
+![Tafel example](screenshots/tafel_example.png)
+
 The application itself. Files are sorted into LSV, CV and EIS automatically; each row can
 be renamed, retyped, trimmed or faded by double-clicking it, and the results appear in the
 log at the bottom as the figures are written:
@@ -62,6 +67,11 @@ log at the bottom as the figures are written:
 - Potential at any chosen current, interpolated between data points, reported together
   with the nearest measured point and its line number in the original file
 - Overpotential against the OER (1.23 V) or HER (0 V) equilibrium potential
+- Tafel slope fitted over a chosen window of current, with R², the exchange current
+  density and the apparent transfer coefficient, and a publication-style Tafel plot of its
+  own. The fit is
+  restricted to the final rising branch, so a redox wave in front of the catalytic onset
+  cannot corrupt it
 
 ### Cyclic voltammetry
 

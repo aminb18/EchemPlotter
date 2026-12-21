@@ -1,6 +1,6 @@
 # EchemPlotter — User Manual
 
-Version 2026-12-20
+Version 2026-12-21
 
 This manual describes every control in the program and what it does to your data. The
 [README](README.md) is the short version; this is the reference.
@@ -15,6 +15,7 @@ This manual describes every control in the program and what it does to your data
 4. [Settings: Potential (LSV)](#4-settings-potential-lsv)
 5. [Settings: Current](#5-settings-current)
 6. [Settings: Baseline and results (LSV)](#6-settings-baseline-and-results-lsv)
+6a. [Tafel analysis](#6a-tafel-analysis)
 7. [Settings: CV](#7-settings-cv)
 8. [Settings: Figure](#8-settings-figure)
 9. [Settings: EIS](#9-settings-eis)
@@ -372,6 +373,108 @@ If the curves have no overlapping flat region, nothing is done and the log says 
 
 ---
 
+## 6a. Tafel analysis
+
+The Tafel slope is the potential needed to change the current by one order of magnitude,
+quoted in mV per decade. A smaller slope means the current climbs faster with
+overpotential, so the catalyst stays efficient at the high current densities a real
+electrolyser runs at. It is reported alongside the overpotential in essentially every
+paper on water-splitting catalysts; the best oxygen-evolution catalysts in the
+literature report values of roughly 30 to 60 mV dec⁻¹.
+
+### Tafel range (current)
+
+Two currents separated by a comma, for example `10, 100`, in plot units. The program fits
+
+```
+eta = b · log10|j| + a
+```
+
+over that window and reports `b` as the Tafel slope. Leave the box empty for no Tafel
+analysis.
+
+**Use the same window for every sample you intend to compare.** This is the whole point
+of having it here rather than drawing lines by hand in a spreadsheet: the slope you get
+depends strongly on where you fit, so a comparison between samples is only meaningful if
+they were all fitted over the same range.
+
+### Also draw the Tafel plot
+
+Writes `plot_Tafel.png`, drawn to the convention used in the literature: overpotential in
+volts up the side, log of the current density along the bottom, each curve shown over the
+window that was fitted, and each slope written along its own line in that curve's colour.
+The sample names go in a legend in the corner. The figure is ready to drop into a paper or
+a thesis as it is.
+
+Only the fitted window is drawn, which is what a published figure shows. That means the
+figure cannot tell you whether the data strays from a straight line outside the window --
+the R2 in the log is what tells you that, so read it.
+
+### What the log reports
+
+```
+   Tafel slope: 48.9 mV/dec   (R2 = 1.0000, 195 points, 10.1 to 98.9 mA cm-2)
+        j0 = 3.98e-05 mA cm-2 (extrapolated),  apparent alpha*z = 1.21
+```
+
+- **The slope** in mV per decade.
+- **R²** of the straight-line fit, then the number of points used and the current range
+  they actually span — which can be narrower than the window you asked for if the sweep
+  stopped early.
+- **j₀**, the exchange current density, from the intercept as 10^(−a/b).
+- **apparent α·z**, the transfer coefficient times the number of electrons, from
+  2.303·R·T/(F·b).
+
+**If R² is below 0.99 the program says so explicitly.** Take that seriously: it means the
+window you chose is not a straight line, and the number is not a Tafel slope. Move the
+window to higher current and try again.
+
+### Which points are used
+
+Only the final rising branch of the curve. The program walks back from the end of a
+smoothed copy of the curve, following the running minimum, and stops where the current
+climbs clearly again — the far side of a redox wave. Everything before that index is
+excluded.
+
+This matters on nickel-based catalysts. The Ni(II)/Ni(III) peak sitting just before the
+oxygen evolution onset folds the curve back on itself in a Tafel plot. A fit that
+includes it returns a number that has nothing to do with the kinetics. On a test curve
+built with a known slope of 48 mV dec⁻¹ and a redox peak in front of it, fitting between
+1 and 10 mA cm⁻² without this branch detection gave 125 mV dec⁻¹; with it, the same
+window gives 63, and 10–100 gives 48.9.
+
+Some groups avoid the problem in the measurement instead, by recording the LSV as a
+reverse scan from high to low potential so that the oxidation current never interferes.
+
+### What the number does and does not tell you
+
+A low Tafel slope is good, and comparing slopes between your own samples measured the
+same way is sound.
+
+Reading a reaction mechanism off a single slope is not. The literature is explicit that
+the same rate-determining step can give different Tafel slopes depending on the state of
+the surface, and that a single slope at a single pH is not enough to identify a limiting
+step. Many systems also show two Tafel regions with genuinely different slopes at low and
+high overpotential — values such as 40 and 120, or 90 and 180 mV dec⁻¹ on the same
+catalyst — so if you quote one number, say which region it came from.
+
+The conditions under which a Tafel slope is kinetically meaningful at all are: no
+significant backward reaction, no capacitive or pseudo-capacitive contribution to the
+current, no mass-transport limitation, full correction of the ohmic resistance, and that
+resistance not changing during the measurement. The first three are why fitting at too
+low a current gives the wrong answer, and the last two are why **Rs** and **iR
+compensation (%)** must be set before the Tafel analysis means anything.
+
+### A note on j₀
+
+The exchange current density comes from extrapolating the fitted line back to zero
+overpotential — four or more decades beyond any measured point. Small errors in the slope
+become large errors in j₀. On the test curve above, a slope accurate to 2% gave a j₀ about
+30% away from the true value. Treat it as an order of magnitude, not a measurement, and
+do not compare j₀ between samples fitted over different windows.
+
+---
+
 ## 7. Settings: CV
 
 ### Cycle (last / all / number)
@@ -557,6 +660,7 @@ All of them go in the folder the **first** file in the table came from.
 | `plot_LSV.png` | The LSV figure, 300 dpi |
 | `plot_CV.png` | The CV figure |
 | `plot_EIS.png` | The Nyquist figure |
+| `plot_Tafel.png` | The Tafel plot, when a Tafel range is set |
 | `<name>_processed.<ext>` | The converted data, one per input file |
 | `<name>_EIS_fit.txt` | The fit report, one per fitted EIS file |
 
@@ -670,6 +774,14 @@ takes Rs from the smallest Z′, Rct from the span of Z′, n = 0.85, and Q from
 frequency at the top of the arc. During fitting n is held in [0.3, 1], Rs at or above 0,
 and Rct above zero.
 
+### The Tafel fit
+
+Ordinary least squares of eta on log10|j| over the selected window, after the final
+rising branch has been isolated. The slope is the Tafel slope in mV per decade. From the
+intercept, j0 = 10^(-a/b). The apparent transfer coefficient follows from
+b = 2.303·R·T/(alpha·z·F), so alpha·z = 2.303·R·T/(F·b), which is 59.16/b at 25 °C with
+b in mV. R² is computed against the mean of the overpotential values in the window.
+
 ### The crossing current
 
 The curve is walked backwards from the catalytic end until a pair of neighbouring points
@@ -704,6 +816,14 @@ set HER baseline to `same as OER`.
 **`no fit (needs a frequency column and at least 8 points)`** — the EIS file has no column
 whose name contains `freq`, or too few points survived after the inductive points and any
 trim were removed.
+
+**The Tafel R² is below 0.99.** The window is not a straight line. Move it to higher
+current. If no window is straight, the curve may have two Tafel regions, or the iR
+correction may be wrong.
+
+**`Tafel: only N points of the rising branch fall between ...`** The window lies outside
+the current the sweep reached, or below the point where the catalytic branch begins. Check
+the current range of the curve, and remember the window is in plot units.
 
 **The fit error is large.** Look at the plot. Either there are outlier points to click
 away, or the spectrum has a second time constant and a single Rs + (Rct ∥ CPE) circuit
