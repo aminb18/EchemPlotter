@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 echo Building "Echem Plotter.exe" - this takes a few minutes...
 echo.
-python -c "import glob,os,shutil,sys; ok=lambda n: 'VERSION = ' in open(n,encoding='utf-8',errors='ignore').read() and '2026-12-20' in open(n,encoding='utf-8',errors='ignore').read(); f=[n for n in glob.glob('echem_plotter*.py') if ok(n)]; f or sys.exit('ERROR: the new echem_plotter.py (2026-12-20) is not in this folder. Copy it here from the latest EchemPlotter.zip.'); n='echem_plotter.py' if 'echem_plotter.py' in f else f[0]; (n!='echem_plotter.py') and shutil.copyfile(n,'echem_plotter.py'); [os.remove(o) for o in glob.glob('echem_plotter?*.py')]; print('Using echem_plotter.py version 2026-12-20')"
+python -c "import glob,os,shutil,sys; ok=lambda n: 'VERSION = ' in open(n,encoding='utf-8',errors='ignore').read() and '2026-12-21' in open(n,encoding='utf-8',errors='ignore').read(); f=[n for n in glob.glob('echem_plotter*.py') if ok(n)]; f or sys.exit('ERROR: the new echem_plotter.py (2026-12-21) is not in this folder. Copy it here from the latest EchemPlotter.zip.'); n='echem_plotter.py' if 'echem_plotter.py' in f else f[0]; (n!='echem_plotter.py') and shutil.copyfile(n,'echem_plotter.py'); [os.remove(o) for o in glob.glob('echem_plotter?*.py')]; print('Using echem_plotter.py version 2026-12-21')"
 if errorlevel 1 (
   pause
   exit /b 1

@@ -33,7 +33,7 @@ Requirements:  pip install numpy matplotlib openpyxl
 
 import math
 
-VERSION = "2026-12-20"               # must match echem_app.py
+VERSION = "2026-12-21"               # must match echem_app.py
 import os
 import re
 
@@ -104,6 +104,16 @@ HER_BASELINE = "align"
 # None = no limit on that side. Example: drop the end of an HER curve below -0.45 V:
 #   TRIM = {"5 mV/s": (-0.45, None)}
 TRIM = {}
+
+# ---- Tafel analysis (LSV only) ----
+# Fits the Tafel equation  eta = b*log10|j| + a  over a window of current, in plot units.
+# b is the Tafel slope in mV per decade; the exchange current density follows from the
+# intercept as j0 = 10^(-a/b), and the apparent alpha*z from 2.303*R*T/(F*b).
+# The fit is restricted to the final rising branch of the curve, so a redox wave before
+# the catalytic rise cannot enter it.  None = no Tafel analysis.
+TAFEL_RANGE = None                # e.g. (10, 100) in plot units
+TAFEL_MIN_POINTS = 10             # refuse to fit fewer points than this
+TAFEL_PLOT = True                 # also write plot_Tafel.png when a range is set
 
 # ---- Potential at given current (LSV only) ----
 REPORT_CURRENTS = [10, 50, 100]   # plot units; negative automatically for HER curves
@@ -706,6 +716,147 @@ def process(f, name):
     return traces
 
 
+def catalytic_branch(j):
+    """Index where the final rising branch of |j| begins.
+
+    Walks back from the end of a lightly smoothed curve, following the running minimum,
+    and stops where the curve climbs clearly above that minimum again -- the far side of
+    a redox wave.  Everything before the returned index is baseline or redox current and
+    must not enter a Tafel fit.  A flat, current-limited tail does not stop the walk."""
+    n = len(j)
+    if n < 20:
+        return 0
+    w = max(1, n // 200)
+    # Running MEDIAN, edge padded.  A mean is not safe here: a single corrupt point at the
+    # end of a file -- a truncated last row, a reading taken as the sweep stopped -- is
+    # repeated w times by the padding and drags the smoothed tail down far enough to end
+    # the walk below at its first step, which would reject the whole curve.  A median
+    # ignores it.  (mode="same" is also wrong: it pads with zeros, same failure.)
+    # Pad each end with the MEDIAN of its own w+1 points, not with the single edge value:
+    # mode="edge" repeats whatever the last point happens to be w times over, so one
+    # corrupt final row -- a truncated line, a reading taken as the sweep stopped -- would
+    # make up half of the last window and poison the median too.
+    head = float(np.median(j[:w + 1]))
+    tail = float(np.median(j[-(w + 1):]))
+    pad = np.concatenate([np.full(w, head), j, np.full(w, tail)])
+    try:
+        from numpy.lib.stride_tricks import sliding_window_view
+        sm = np.median(sliding_window_view(pad, 2 * w + 1), axis=-1)
+    except Exception:                                    # very old numpy
+        sm = np.convolve(pad, np.ones(2 * w + 1) / (2 * w + 1), mode="valid")
+    span = float(sm.max() - sm.min())
+    if not span > 0:
+        return 0
+    tol = 0.01 * span                      # wiggles smaller than this are noise
+    mn, arg = sm[-1], n - 1
+    for k in range(n - 2, -1, -1):
+        if sm[k] <= mn:
+            mn, arg = sm[k], k
+        elif sm[k] > mn + tol:
+            break
+    return arg
+
+
+def catalytic_sign(y):
+    """True when the catalytic end of the curve is cathodic (HER).  Uses the mean of the
+    last 5% of the points, not the single last one, so that a noisy final point near zero
+    cannot flip the reaction."""
+    m = max(3, round(len(y) * 0.05)) if len(y) > 20 else 1
+    return float(np.mean(y[-m:])) < 0
+
+
+def last_run(sel, gap=3):
+    """Keeps only the final contiguous block of a boolean selection, so that a window
+    of current satisfied once on a redox peak and again on the catalytic rise returns
+    the catalytic one."""
+    idx = np.flatnonzero(sel)
+    if idx.size == 0:
+        return sel
+    brk = np.flatnonzero(np.diff(idx) > gap)
+    first = idx[brk[-1] + 1] if brk.size else idx[0]
+    out = np.zeros_like(sel)
+    out[first:idx[-1] + 1] = sel[first:idx[-1] + 1]
+    return out
+
+
+def tafel(t, lo=None, hi=None):
+    """Least-squares fit of eta = b*log10|j| + a over a window of |j|, on the
+    catalytic branch only.  Returns a dict, or a string explaining why it could not."""
+    rng = TAFEL_RANGE if (lo is None or hi is None) else (lo, hi)
+    if not rng or rng[0] is None or rng[1] is None:
+        return None
+    lo, hi = sorted((abs(float(rng[0])), abs(float(rng[1]))))
+    if lo <= 0:
+        return "Tafel: the lower end of the range must be greater than zero"
+    x, y = np.asarray(t["x"], float), np.asarray(t["y"], float)
+    negative = catalytic_sign(y)
+    if OVERPOTENTIAL_VS is None or not TO_RHE or MODE != "lsv":
+        return "Tafel: needs an LSV curve converted to RHE with an equilibrium potential set"
+    e_eq = 0.0 if negative else OVERPOTENTIAL_VS
+    j = np.abs(y)
+    eta = np.abs(x - e_eq) * 1000.0                      # mV
+    b0 = catalytic_branch(j)
+    sel = np.zeros(len(j), bool)
+    sel[b0:] = True
+    sel &= (j >= lo) & (j <= hi) & (j > 0)
+    sel = last_run(sel)
+    if sel.sum() < TAFEL_MIN_POINTS:
+        return (f"Tafel: only {int(sel.sum())} points of the rising branch fall between "
+                f"{lo:g} and {hi:g}; need {TAFEL_MIN_POINTS}")
+    lg = np.log10(j[sel])
+    ev = eta[sel]
+    b, a = np.polyfit(lg, ev, 1)                          # eta = b*log10 j + a, mV
+    resid = ev - (b * lg + a)
+    ss = np.sum((ev - ev.mean()) ** 2)
+    r2 = 1.0 - np.sum(resid ** 2) / ss if ss > 0 else float("nan")
+    out = {"b": float(b), "a": float(a), "r2": float(r2), "n": int(sel.sum()),
+           "lo": float(j[sel].min()), "hi": float(j[sel].max()),
+           "sel": sel, "neg": bool(negative)}
+    if b > 0:
+        out["j0"] = float(10 ** (-a / b))                 # plot units
+        # the exact 2.303RT/F, always: NERNST_SLOPE is the user's pH slope for the RHE
+        # conversion (often rounded to match their instrument) and is not this quantity
+        k = 8.314462 * (TEMPERATURE_C + 273.15) / 96485.33 * math.log(10)
+        out["alpha_z"] = float(k * 1000.0 / b)            # 2.303RT/(F*b)
+    return out
+
+
+def tafel_lines(t, unit, r=None):
+    r = tafel(t) if r is None else r
+    if r is None:
+        return []
+    if isinstance(r, str):
+        return ["   " + r]
+    out = [f"   Tafel slope: {r['b']:.1f} mV/dec   (R2 = {r['r2']:.4f}, {r['n']} points, "
+           f"{r['lo']:.3g} to {r['hi']:.3g} {unit})"]
+    if "j0" in r:
+        out.append(f"        j0 = {r['j0']:.3g} {unit} (extrapolated),  "
+                   f"apparent alpha*z = {r['alpha_z']:.2f}")
+    if r["r2"] < 0.99:
+        out.append("        R2 below 0.99: this window is not linear, the slope is not reliable")
+    return out
+
+
+def differential_tafel(t, window=40):
+    """Tafel slope measured over a sliding window, against current.  A horizontal
+    stretch marks a genuine Tafel region; many systems show none."""
+    x, y = np.asarray(t["x"], float), np.asarray(t["y"], float)
+    if OVERPOTENTIAL_VS is None or MODE != "lsv":
+        return None
+    e_eq = 0.0 if catalytic_sign(y) else OVERPOTENTIAL_VS
+    j, eta = np.abs(y), np.abs(x - e_eq) * 1000.0
+    b0 = catalytic_branch(j)
+    j, eta = j[b0:], eta[b0:]
+    ok = j > 0
+    j, eta = j[ok], eta[ok]
+    if len(j) < 2 * window + 5:
+        return None
+    lg = np.log10(j)
+    sl = np.array([np.polyfit(lg[i - window:i + window], eta[i - window:i + window], 1)[0]
+                   for i in range(window, len(lg) - window)])
+    return j[window:len(lg) - window], sl
+
+
 # ------------------------------------------------------------------ figure
 def nice_step(span, target=6):
     raw = span / target
@@ -807,7 +958,7 @@ def draw(traces, keep_open=False):
         lab.set_fontweight("bold")
 
     if not eis and REFERENCE_LINES:                  # e.g. the 10 mA cm-2 line on an OER plot
-        negative = all(t["y"][-1] < 0 for t in traces)
+        negative = all(catalytic_sign(np.asarray(t["y"], float)) for t in traces)
         for v in REFERENCE_LINES:
             level = -abs(v) if negative else v
             if yr[0] <= level <= yr[1]:
@@ -846,6 +997,112 @@ def draw(traces, keep_open=False):
     if SHOW_PLOT:
         plt.show()
     plt.close(fig)
+
+
+def draw_tafel(traces, path, keep_open=False):
+    """Tafel plot drawn the way the literature draws it: overpotential in volts against
+    log10 of the current, only over the window that was fitted, with each slope written
+    along its own fitted line and the sample names in the corner."""
+    from matplotlib import font_manager
+    fams = {f.name for f in font_manager.fontManager.ttflist}
+    font = "Arial" if "Arial" in fams else ("Liberation Sans" if "Liberation Sans" in fams else "DejaVu Sans")
+    plt.rcParams.update({"font.family": font, "font.weight": "bold",
+                         "axes.labelweight": "bold", "mathtext.default": "bf"})
+    px, pt = 1 / 100, 0.75
+    W = FIG_WIDTH_PX
+    s_ = W / 899.0
+    H = int(round(684 * s_))
+    ml, mr, mt, mb = 155 * s_, 140 * s_, 75 * s_, 114 * s_
+    fig = plt.figure(figsize=(W * px, H * px), dpi=100)
+    ax = fig.add_axes([ml / W, mb / H, 1 - (ml + mr) / W, 1 - (mb + mt) / H])
+    unit = {"A": "A", "mA": "mA", "uA": "\u00b5A"}[CURRENT_UNIT_ON_PLOT]
+    marks, drawn = [], 0
+    for k, t in enumerate(traces):
+        r = t.get("tafel")
+        if not isinstance(r, dict):
+            continue
+        col = COLORS[k % len(COLORS)]
+        x, y = np.asarray(t["x"], float), np.asarray(t["y"], float)
+        e_eq = 0.0 if r["neg"] else OVERPOTENTIAL_VS
+        j, eta = np.abs(y), np.abs(x - e_eq)              # eta in volts
+        m = r["sel"]                                      # the fitted window only
+        ax.plot(np.log10(j[m]), eta[m], color=col, lw=LINE_WIDTH_PX * s_ * pt * 0.85,
+                label=t["name"], zorder=2)
+        lo, hi = math.log10(r["lo"]), math.log10(r["hi"])
+        xs = np.array([lo, hi])
+        ys = (r["b"] * xs + r["a"]) / 1000.0               # the fit, in volts
+        ax.plot(xs, ys, color=col, lw=LINE_WIDTH_PX * s_ * pt * 0.5, ls=(0, (6, 4)), zorder=3)
+        marks.append((col, lo, hi, r["b"], r["a"]))
+        drawn += 1
+    if not drawn:
+        plt.close(fig)
+        return None
+    ax.set_xlabel(f"log ( j / {unit}" + (" cm$^{-2}$" if CURRENT_DENSITY else "") + " )",
+                  fontsize=21 * s_ * pt, fontweight="bold", labelpad=22 * s_ * pt)
+    ax.set_ylabel("Overpotential (V)", fontsize=21 * s_ * pt, fontweight="bold",
+                  labelpad=9 * s_ * pt)
+    for sp in ax.spines.values():
+        sp.set_linewidth(2.0 * s_ * pt); sp.set_color("black")
+    ax.tick_params(which="major", direction="out", length=8 * s_ * pt, width=2.0 * s_ * pt,
+                   labelsize=18.5 * s_ * pt, pad=8 * s_ * pt, top=False, right=False)
+    ax.tick_params(which="minor", direction="out", length=4.5 * s_ * pt,
+                   width=1.6 * s_ * pt, top=False, right=False)
+    for lab in ax.get_xticklabels() + ax.get_yticklabels():
+        lab.set_fontweight("bold")
+    leg = ax.legend(loc="upper left", frameon=False,
+                    prop={"size": 16 * s_ * pt, "weight": "bold"},
+                    borderaxespad=0, borderpad=0, handlelength=2.2,
+                    handletextpad=0.45, labelspacing=0.45)
+    for line in leg.get_lines():
+        line.set_linewidth(LINE_WIDTH_PX * s_ * pt)
+
+    # the slope written along its own line, as the papers do.  The rotation has to be
+    # measured on the drawn axes, not from the data, or it only looks right by accident
+    # at one aspect ratio -- so the limits are frozen first.
+    fig.canvas.draw()
+    ax.set_xlim(*ax.get_xlim()); ax.set_ylim(*ax.get_ylim())
+    rend = fig.canvas.get_renderer()
+    taken = [leg.get_window_extent(rend)]
+    for col, lo, hi, b, a in marks:
+        p0 = ax.transData.transform((lo, (b * lo + a) / 1000.0))
+        p1 = ax.transData.transform((hi, (b * hi + a) / 1000.0))
+        ang = math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
+        nx, ny = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
+        best, best_ov = None, None
+        for frac in (0.62, 0.80, 0.40, 0.90, 0.25, 0.50, 0.70):   # slide it along its own line
+            xm = lo + frac * (hi - lo)
+            off = ax.transData.inverted().transform(
+                ax.transData.transform((xm, (b * xm + a) / 1000.0))
+                + np.array([nx, ny]) * 13 * s_ * pt)
+            txt = ax.text(off[0], off[1], f"{b:.1f} mV dec$^{{-1}}$", color=col,
+                          fontsize=15.5 * s_ * pt, fontweight="bold", rotation=ang,
+                          rotation_mode="anchor", ha="center", va="bottom", zorder=4)
+            bb = txt.get_window_extent(rend)
+            ax_bb = ax.get_window_extent(rend)
+            out = (bb.x0 < ax_bb.x0 or bb.x1 > ax_bb.x1 or
+                   bb.y0 < ax_bb.y0 or bb.y1 > ax_bb.y1)
+            ov = sum(max(0.0, min(bb.x1, o.x1) - max(bb.x0, o.x0)) *
+                     max(0.0, min(bb.y1, o.y1) - max(bb.y0, o.y0)) for o in taken)
+            ov += 1e9 if out else 0.0                     # never let it leave the axes
+            if ov <= 0.0:
+                if best is not None:
+                    best.remove()      # a clear spot was found: drop the least-bad one
+                best, best_ov = txt, 0.0
+                break
+            if best_ov is None or ov < best_ov:           # otherwise keep the least bad
+                if best is not None:
+                    best.remove()
+                best, best_ov = txt, ov
+            else:
+                txt.remove()
+        if best is not None:
+            taken.append(best.get_window_extent(rend))
+    fig.savefig(path, dpi=300, facecolor="white")
+    print(f"saved Tafel figure: {path}")
+    if keep_open:
+        return fig
+    plt.close(fig)
+    return None
 
 
 def legend_corner(fig):

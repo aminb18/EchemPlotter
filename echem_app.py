@@ -65,7 +65,7 @@ def _load_plotter():
 
 
 ep = _load_plotter()
-APP_VERSION = "2026-12-20"
+APP_VERSION = "2026-12-21"
 if getattr(ep, "VERSION", None) != APP_VERSION:
     _r = tk.Tk(); _r.withdraw()
     messagebox.showerror("Old echem_plotter.py",
@@ -95,6 +95,7 @@ DEFAULTS = {
     "xmin": "", "xmax": "", "xstep": "", "ymin": "", "ymax": "", "ystep": "",
     "lw": "4", "fig_w": "960", "fig_h": "730", "square": False, "origin": True, "transp": "0", "legend_pos": "top left", "legend_xy": "", "export": True,
     "reflines": "",
+    "tafel": "", "tafel_plot": True,
     "eis_hide": True, "eis_fit": True, "eis_equal": True, "eis_xmax": "",
 }
 
@@ -185,6 +186,11 @@ class App(tk.Tk):
         row(g, 4, "HER baseline", ttk.Combobox(g, textvariable=self.var("her"), values=list(HER_MODES), width=30, state="readonly"))
         row(g, 2, "Report E at currents", ttk.Entry(g, textvariable=self.var("currents"), width=16))
         row(g, 3, "Overpotential vs", ttk.Combobox(g, textvariable=self.var("reaction"), values=list(REACTIONS), width=14, state="readonly"))
+        row(g, 5, "Tafel range (current)", ttk.Entry(g, textvariable=self.var("tafel"), width=16))
+        ttk.Checkbutton(g, text="Also draw the Tafel plot",
+                        variable=self.var("tafel_plot", tk.BooleanVar)).grid(row=6, column=0, columnspan=2, sticky="w", **pad)
+        ttk.Label(g, text="Two currents, e.g. 10, 100. Empty = no Tafel analysis.",
+                  foreground="#555").grid(row=7, column=0, columnspan=2, sticky="w", **pad)
 
         g = ttk.LabelFrame(left, text="CV"); g.pack(fill="x", pady=3)
         row(g, 0, "Cycle (last / all / number)", ttk.Entry(g, textvariable=self.var("cycle"), width=10))
@@ -413,6 +419,9 @@ class App(tk.Tk):
         ep.EIS_EQUAL_AXES = bool(g.get("eis_equal", True))
         ep.EIS_XMAX = num(g.get("eis_xmax", ""))
         ep.TRANSPARENCY = max(0.0, min(100.0, num(g.get("transp", "0"), 0.0)))
+        tf = [x for x in (num(s) for s in str(g.get("tafel", "")).replace(";", ",").split(",")) if x is not None]
+        ep.TAFEL_RANGE = (tf[0], tf[1]) if len(tf) >= 2 else None
+        ep.TAFEL_PLOT = bool(g.get("tafel_plot", True))
         ep.REFERENCE_LINES = [x for x in (num(s) for s in
                               str(g.get("reflines", "")).replace(";", ",").split(",")) if x is not None]
         lp = g.get("legend_pos", "top left")
@@ -464,6 +473,9 @@ class App(tk.Tk):
                         for j in ep.REPORT_CURRENTS:
                             for line in ep.report_lines(t, -abs(j) if neg else j, unit):
                                 self.log(line)
+                        t["tafel"] = ep.tafel(t)
+                        for line in ep.tafel_lines(t, unit, t["tafel"]):
+                            self.log(line)
                     elif kind == "EIS":
                         for line in ep.eis_report(t):
                             self.log(line)
@@ -475,6 +487,13 @@ class App(tk.Tk):
                 fig = ep.draw(traces, keep_open=True)
                 self.log(f"\nsaved figure {ep.OUTPUT_PNG}")
                 images.append((ep.OUTPUT_PNG, fig, traces, kind))
+                if kind == "LSV" and ep.TAFEL_PLOT and ep.TAFEL_RANGE \
+                        and any(isinstance(t.get("tafel"), dict) for t in traces):
+                    tp = os.path.join(out_dir, "plot_Tafel.png")
+                    tfig = ep.draw_tafel(traces, tp, keep_open=True)
+                    if tfig is not None:
+                        self.log(f"saved figure {tp}")
+                        images.append((tp, tfig, [], "Tafel"))
             except Exception as e:
                 self.log("ERROR: " + str(e)); self.log(traceback.format_exc())
         for p, fig, trs, kind in images:
