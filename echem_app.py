@@ -421,6 +421,10 @@ class App(tk.Tk):
         ep.TRANSPARENCY = max(0.0, min(100.0, num(g.get("transp", "0"), 0.0)))
         tf = [x for x in (num(s) for s in str(g.get("tafel", "")).replace(";", ",").split(",")) if x is not None]
         ep.TAFEL_RANGE = (tf[0], tf[1]) if len(tf) >= 2 else None
+        # A half-filled box used to produce nothing at all, with no hint why.
+        self.tafel_note = (f"Tafel range: only one current ({tf[0]:g}) was given, so no Tafel "
+                           f"analysis was done. It needs two, e.g. {tf[0]:g}, {tf[0] * 10:g}"
+                           if len(tf) == 1 else None)
         ep.TAFEL_PLOT = bool(g.get("tafel_plot", True))
         ep.REFERENCE_LINES = [x for x in (num(s) for s in
                               str(g.get("reflines", "")).replace(";", ",").split(",")) if x is not None]
@@ -440,6 +444,8 @@ class App(tk.Tk):
         except Exception as e:
             messagebox.showerror("Settings", str(e)); return
         self.log("", clear=True)
+        if getattr(self, "tafel_note", None):
+            self.log(self.tafel_note + "\n")
         out_dir = os.path.dirname(self.files[0]["path"])
         self.out_dir = out_dir
         unit = ep.CURRENT_UNIT_ON_PLOT + (" cm-2" if ep.CURRENT_DENSITY else "")
