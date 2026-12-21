@@ -1,4 +1,6 @@
-# EchemPlotter
+<p align="center">
+  <img src="logo.png" alt="EchemPlotter" width="620">
+</p>
 
 ![EchemPlotter](screenshots/infographic.png)
 
@@ -117,6 +119,18 @@ Range trimming is applied after the baseline, so cutting a curve never changes i
 - Processed data written back in the same layout as the original file, so it can be
   re-plotted anywhere
 - Settings remembered between sessions
+
+## Tests
+
+```
+python tests/run_all.py
+```
+
+Forty-five tests, needing only numpy and matplotlib. Each one builds a curve from an
+equation whose answer is known in advance and checks that the engine returns it: a curve
+built with a 48 mV dec⁻¹ Tafel slope has to come back as 48, and a spectrum built from
+Rs = 2.9 Ω and Rct = 21.7 Ω has to be fitted back to those values. Sixteen of them use
+Tafel slopes published in two recent review articles. See [tests/README.md](tests/README.md).
 
 ## Installation
 
