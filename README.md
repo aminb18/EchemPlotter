@@ -1,6 +1,24 @@
 <p align="center">
-  <img src="logo.png" alt="EchemPlotter" width="620">
+  <img src="logo.png" alt="EchemPlotter" width="580">
 </p>
+
+<p align="center">
+  <a href="https://github.com/aminb18/EchemPlotter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aminb18/EchemPlotter?color=2f4fe0&label=release"></a>
+  <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/aminb18/EchemPlotter?color=2f4fe0"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-2f4fe0">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-45%20passing-2f4fe0">
+</p>
+
+<p align="center">
+  <a href="#download">Download</a> &nbsp;&middot;&nbsp;
+  <a href="#example-output">Examples</a> &nbsp;&middot;&nbsp;
+  <a href="#features">Features</a> &nbsp;&middot;&nbsp;
+  <a href="#installation">Installation</a> &nbsp;&middot;&nbsp;
+  <a href="#usage">Usage</a> &nbsp;&middot;&nbsp;
+  <a href="MANUAL.md">Manual</a>
+</p>
+
+---
 
 ![EchemPlotter](screenshots/infographic.png)
 
@@ -18,6 +36,8 @@ Written in Python with a tkinter interface. Reads `.dat`, `.txt`, `.csv` and `.x
 files; potential, current, cycle and frequency columns are detected automatically from
 the column headers.
 
+---
+
 ## Download
 
 A ready-to-run Windows executable is on the
@@ -26,6 +46,8 @@ installation needed. Download `Echem.Plotter.exe`, put it anywhere and double-cl
 It is unsigned, so Windows SmartScreen may warn the first time it runs.
 
 To run from the source instead, see [Installation](#installation).
+
+---
 
 ## Example output
 
@@ -61,6 +83,8 @@ be renamed, retyped, trimmed or faded by double-clicking it, and the results app
 log at the bottom as the figures are written:
 
 ![Application window](screenshots/app_window.png)
+
+---
 
 ## Features
 
@@ -120,6 +144,8 @@ Range trimming is applied after the baseline, so cutting a curve never changes i
   re-plotted anywhere
 - Settings remembered between sessions
 
+---
+
 ## Tests
 
 ```
@@ -131,6 +157,8 @@ equation whose answer is known in advance and checks that the engine returns it:
 built with a 48 mV dec⁻¹ Tafel slope has to come back as 48, and a spectrum built from
 Rs = 2.9 Ω and Rct = 21.7 Ω has to be fitted back to those values. Sixteen of them use
 Tafel slopes published in two recent review articles. See [tests/README.md](tests/README.md).
+
+---
 
 ## Installation
 
@@ -145,6 +173,8 @@ Then either run `python echem_app.py`, or double-click **Echem Plotter.bat** on 
 To build a standalone Windows executable, run **Build EXE.bat**; it installs PyInstaller
 if needed and writes `dist/Echem Plotter.exe`. **Create Shortcut.bat** puts shortcuts on
 the Desktop and in the Start menu.
+
+---
 
 ## Usage
 
@@ -162,16 +192,22 @@ Every setting is described in the [user manual](MANUAL.md), along with what each
 to the numbers, the file formats the program accepts, and the equations behind the
 conversions and fits.
 
+---
+
 ## Author
 
-Amin Bagheri — M.Sc. student in Physical Chemistry, University of Tehran
-mohamadaminbagheriiii@gmail.com
+**Amin Bagheri** — M.Sc. student in Physical Chemistry, University of Tehran
+<mohamadaminbagheriiii@gmail.com>
+
+---
 
 ## Citing
 
 If this software is used in work that is published, please cite it. GitHub builds a
 ready-made citation from [CITATION.cff](CITATION.cff) under "Cite this repository" in the
 sidebar.
+
+---
 
 ## Licence
 
@@ -183,3 +219,7 @@ original copyright notice, and must make its source code available. It cannot be
 into a closed-source or proprietary product.
 
 Copyright © 2026 Amin Bagheri.
+
+<p align="center">
+  <img src="logo_icon.png" alt="" width="42">
+</p>
