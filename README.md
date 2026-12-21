@@ -27,7 +27,7 @@ To run from the source instead, see [Installation](#installation).
 
 ## Example output
 
-Both figures below were produced by EchemPlotter from synthetic test data.
+Every figure below was produced by EchemPlotter from synthetic test data.
 
 Oxygen evolution polarization curves in the usual form: potential converted to RHE,
 two samples compared against a RuO₂ benchmark and the bare substrate, with a dashed
@@ -43,8 +43,14 @@ for Sample B, in both cases to about 1% residual error:
 
 ![EIS example](screenshots/eis_example.png)
 
-The same four curves as a Tafel plot, each fitted over 10 to 100 mA cm⁻² and drawn to
-the convention used in the literature, with each slope written along its own line:
+The same four curves as a Tafel plot. The Tafel slope is the overpotential needed to
+change the current by one order of magnitude, so a smaller slope means the catalyst keeps
+working efficiently as the current is pushed up. Each curve here was fitted over the same
+10 to 100 mA cm⁻² window — fitting different samples over different windows is the
+commonest way to get a meaningless comparison — and EchemPlotter returns 48.9, 62.9, 70.5
+and 113.5 mV dec⁻¹ against the 48, 62, 70 and 112 the test data was built with. The figure
+is drawn to the convention used in the literature, with each slope written along its own
+line:
 
 ![Tafel example](screenshots/tafel_example.png)
 
@@ -67,11 +73,12 @@ log at the bottom as the figures are written:
 - Potential at any chosen current, interpolated between data points, reported together
   with the nearest measured point and its line number in the original file
 - Overpotential against the OER (1.23 V) or HER (0 V) equilibrium potential
-- Tafel slope fitted over a chosen window of current, with R², the exchange current
-  density and the apparent transfer coefficient, and a publication-style Tafel plot of its
-  own. The fit is
-  restricted to the final rising branch, so a redox wave in front of the catalytic onset
-  cannot corrupt it
+- Tafel slope fitted over a chosen window of current, reported with its R², the number of
+  points used, the window actually covered, the exchange current density and the apparent
+  transfer coefficient, and drawn as a publication-style Tafel plot of its own. The fit is
+  restricted to the final rising branch of the curve, so a redox wave sitting in front of
+  the catalytic onset cannot corrupt it, and an R² below 0.99 is called out in the log as
+  a warning that the chosen window is not linear
 
 ### Cyclic voltammetry
 
@@ -131,9 +138,11 @@ the Desktop and in the Start menu.
    to rename its legend entry, switch its type, toggle its baseline, trim its range or
    set its transparency.
 2. Set the reference electrode, electrolyte, units, iR compensation and baseline mode.
-3. **Process & Plot**. Results appear in the log and one figure opens per measurement type.
-4. For EIS, click any outlier to remove it and refit.
-5. **Save PNG and data**.
+3. For a Tafel slope, put two currents in **Tafel range**, such as `10, 100`. Use the same
+   window for every sample you mean to compare.
+4. **Process & Plot**. Results appear in the log and one figure opens per measurement type.
+5. For EIS, click any outlier to remove it and refit.
+6. **Save PNG and data**.
 
 Every setting is described in the [user manual](MANUAL.md), along with what each one does
 to the numbers, the file formats the program accepts, and the equations behind the
