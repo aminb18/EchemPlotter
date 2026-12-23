@@ -578,36 +578,132 @@ Hides the points at the high-frequency end where the measured −Z″ goes negat
 come from cable and instrument inductance, not from the electrode, and they pull the fit
 badly if left in. Normally leave this on. The log reports how many were dropped.
 
-### Fit Rs + (Rct ∥ CPE) and draw the fitted curve
+### Fit the equivalent circuit and draw the fitted curve
 
-Fits the standard simplified Randles circuit: a series resistance with a charge-transfer
-resistance in parallel with a constant-phase element.
-
-```
-Z(ω) = Rs + Rct / (1 + Rct · Q · (jω)^n)
-```
+Fits whatever circuit is set in the **Equivalent circuit** box by complex non-linear
+least squares: the real and imaginary parts are fitted together, by Levenberg-Marquardt,
+which is the method Boukamp's NLLSF introduced for immittance data and the one ZView and
+the other impedance programs use.
 
 The fit needs a **frequency column** in the file and at least **8 points**. If either is
 missing, the log says `no fit (needs a frequency column and at least 8 points)` and only
 the measured points are drawn.
 
-Results appear in the log:
+### Equivalent circuit
+
+The circuit is written as a Circuit Description Code, Boukamp's notation. A string is
+read left to right; the ground level is a series circuit, a bracketed group one level
+down is parallel, a group inside that is series again, and so on. **Either bracket
+character may be typed** -- the nesting depth decides whether a group is series or
+parallel, so `R(C[RW])` and `R(C(RW))` are the same circuit.
+
+| Code | Element | Impedance | Parameters |
+|---|---|---|---|
+| `R` | resistor | R | R, in ohms |
+| `C` | capacitor | 1/(jωC) | C, in farads |
+| `L` | inductor | jωL | L, in henries |
+| `Q` | constant phase element | 1/(Y₀(jω)ⁿ) | Y₀, n |
+| `W` | semi-infinite Warburg | 1/(Y₀√(jω)) | Y₀ |
+| `O` | finite-length Warburg | tanh(B√(jω))/(Y₀√(jω)) | Y₀, B |
+| `T` | finite-space Warburg | coth(B√(jω))/(Y₀√(jω)) | Y₀, B |
+| `G` | Gerischer | 1/(Y₀√(k+jω)) | Y₀, k |
+
+Every parameter is an admittance except R in ohms and L in henries, which is Boukamp's
+convention. A constant phase element reduces to the others at particular n: 0 gives a
+resistance, 1 a capacitance, 0.5 a Warburg.
+
+The two bounded Warburg elements are named inconsistently across programs, so to be
+explicit: `O` is the transmissive case, the tanh form, which some software calls a short
+Warburg (Ws); `T` is the reflective or blocking case, the coth form, called an open
+Warburg (Wo) elsewhere. The letters here follow Boukamp.
+
+Circuits worth knowing:
+
+| Circuit | What it is |
+|---|---|
+| `R(RQ)` | one depressed semicircle. The default, and right for most catalyst films |
+| `R(Q[RW])` | a Randles circuit: charge transfer with diffusion behind it |
+| `R(RQ)(RQ)` | two time constants, a surface film and charge transfer |
+| `R(RQ)W` | a semicircle with a diffusion tail after it |
+| `LR(RQ)` | the same as the first, with the lead inductance that shows up above about 10 kHz |
+
+Parameters are named by element and order of appearance: `R1`, `R2`, `Q1_Y0`, `Q1_n`.
+Only circuits that break into nested two-terminal blocks can be written this way; a
+bridge network cannot.
+
+### Weighting
+
+How much each point counts. The five schemes are the ones ZView offers.
+
+| Scheme | Each residual divided by |
+|---|---|
+| `unit` | nothing |
+| `data-modulus` | \|Z\| of the measured point |
+| `calc-modulus` | \|Z\| of the calculated point (the default) |
+| `data-proportional` | the measured Z′ and −Z″ separately |
+| `calc-proportional` | the calculated Z′ and −Z″ separately |
+
+Unit weighting treats every point equally, which sounds fair but lets the
+large-impedance points dominate: a 1 Ω miss is nothing on a 10 kΩ point and terrible on
+a 5 Ω one. Modulus weighting divides by the size of the point, so each counts in
+proportion to itself, and is the right default for a spectrum that covers decades.
+Proportional weighting divides the real and imaginary parts separately, which badly
+over-weights the high-frequency points where −Z″ is near zero; it is there for
+completeness, not for everyday use.
+
+### What the log reports
 
 ```
-   Rs = 2.901 ohm    Rct = 21.684 ohm    (Rs + Rct = 24.585 ohm)
-   CPE: Q = 1.58e-03 F s^(n-1),  n = 0.901    fit error 1.1 %
+   circuit R(Q[RW])   (calc-modulus weighting, 60 points, 5 free parameters)
+      R1                3.00015 ohm     +/-      0.23%
+      Q1_Y0          0.00200605 S*s^n   +/-      0.94%
+      Q1_n             0.879083         +/-      0.23%
+      R2                60.0821 ohm     +/-      0.49%
+      W1             0.0853219 S*s^0.5  +/-      1.35%
+      chi-squared 1.225e-04      weighted sum of squares 1.409e-02
 ```
 
-- **Rs** — solution and contact resistance. This is the number to paste into
-  **Rs (ohm), LSV** for iR correction.
-- **Rct** — charge-transfer resistance. Smaller means faster kinetics; this is usually
-  the number being compared between samples.
-- **Q** and **n** — the constant-phase element. `n = 1` is an ideal capacitor; lower
-  values mean a more distributed, rougher or more porous surface. `n` is held between
-  0.3 and 1.
-- **fit error** — root-mean-square residual as a percentage, weighted by |Z| so that the
-  low-frequency points do not dominate. Below about 2 % is a good fit; above 5 %, look at
-  the plot before trusting the numbers.
+- **Every parameter with its standard error**, as a percentage. The error comes from the
+  curvature of the objective function at the minimum -- the covariance matrix of the
+  weighted least-squares fit -- which is how ZView computes its error estimates too.
+- **chi-squared**, the weighted sum of squares divided by the degrees of freedom
+  (twice the number of points, less the number of free parameters). Smaller is better;
+  what counts as good depends on the weighting, so only compare values from fits that
+  used the same scheme.
+- **weighted sum of squares**, before dividing by the degrees of freedom.
+
+The first `R` of a top-level series is the solution resistance: that is the number to
+paste into **Rs (ohm), LSV** for the iR correction.
+
+### Reading the error bars
+
+They are real, not decoration. They were checked by fitting the same spectrum 150 times
+with fresh noise each time and comparing the spread of the answers with the error the
+fit reported: the two agreed to within a few percent for every parameter.
+
+**A parameter with an error above 30% is flagged in the log.** Almost always that means
+the circuit has more elements than the spectrum can support. Fitting `R(RQ)(RQ)` to data
+that is really a single semicircle gives a chi-squared barely different from the right
+circuit -- but parameter errors in the thousands of percent. The error bars catch what
+chi-squared alone will not.
+
+### Choosing the circuit
+
+Start with `R(RQ)`. Then look at two things.
+
+If chi-squared is small and no error bar is large, stop. Adding elements to a circuit
+that already fits will always lower chi-squared a little and will always make the error
+bars worse; that is over-fitting, and the parameters stop meaning anything.
+
+If the fit is poor, look at where. A straight 45° tail at low frequency is diffusion:
+try `R(Q[RW])` or `R(RQ)W`. A second arc, or an arc that looks like two merged, is a
+second time constant: try `R(RQ)(RQ)`. Points curling below the axis at high frequency
+are the cable inductance: add a leading `L`.
+
+Leaving out an element that is really there does not just raise chi-squared, it biases
+the parameters that remain. On a test spectrum built from `R(Q[RW])` with Rct = 60 Ω,
+fitting it as a plain `R(RQ)` returned **Rct = 81 Ω** -- a 35% error on the number most
+papers compare between samples.
 
 ### Same scale on both axes (round semicircles)
 
@@ -833,7 +929,7 @@ the current the sweep reached, or below the point where the catalytic branch beg
 the current range of the curve, and remember the window is in plot units.
 
 **The fit error is large.** Look at the plot. Either there are outlier points to click
-away, or the spectrum has a second time constant and a single Rs + (Rct ∥ CPE) circuit
+away, or the spectrum has a second time constant and a single R(RQ) circuit
 cannot describe it.
 
 **The figure does not match my other Origin figures.** Tick **Same layout as Origin** and

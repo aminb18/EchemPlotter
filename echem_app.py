@@ -65,7 +65,7 @@ def _load_plotter():
 
 
 ep = _load_plotter()
-APP_VERSION = "2026-12-21"
+APP_VERSION = "2026-12-23"
 if getattr(ep, "VERSION", None) != APP_VERSION:
     _r = tk.Tk(); _r.withdraw()
     messagebox.showerror("Old echem_plotter.py",
@@ -97,6 +97,7 @@ DEFAULTS = {
     "reflines": "",
     "tafel": "", "tafel_plot": True,
     "eis_hide": True, "eis_fit": True, "eis_equal": True, "eis_xmax": "",
+    "eis_circuit": "R(RQ)", "eis_weight": "calc-modulus",
 }
 
 
@@ -226,11 +227,19 @@ class App(tk.Tk):
         g = ttk.LabelFrame(right, text="EIS (Nyquist plot)"); g.pack(fill="x", pady=3)
         ttk.Checkbutton(g, text="Leave out inductive points (-Z'' < 0)",
                         variable=self.var("eis_hide", tk.BooleanVar)).grid(row=0, column=0, columnspan=2, sticky="w", **pad)
-        ttk.Checkbutton(g, text="Fit Rs + (Rct || CPE) and draw the fitted curve",
+        ttk.Checkbutton(g, text="Fit the equivalent circuit and draw the fitted curve",
                         variable=self.var("eis_fit", tk.BooleanVar)).grid(row=1, column=0, columnspan=2, sticky="w", **pad)
         ttk.Checkbutton(g, text="Same scale on both axes (round semicircles)",
                         variable=self.var("eis_equal", tk.BooleanVar)).grid(row=2, column=0, columnspan=2, sticky="w", **pad)
         row(g, 3, "Z' axis end (ohm, empty = auto)", ttk.Entry(g, textvariable=self.var("eis_xmax"), width=8))
+        row(g, 4, "Equivalent circuit", ttk.Entry(g, textvariable=self.var("eis_circuit"), width=18))
+        ttk.Label(g, text="R resistor  C capacitor  L inductor  Q constant phase  W Warburg\n"
+                          "O/T bounded Warburg  G Gerischer.  Brackets nest: R(RQ), R(Q[RW]), R(RQ)(RQ)",
+                  foreground="#555", justify="left").grid(row=5, column=0, columnspan=2, sticky="w", **pad)
+        row(g, 6, "Weighting", ttk.Combobox(g, textvariable=self.var("eis_weight"), width=20,
+                                            state="readonly",
+                                            values=["unit", "data-modulus", "calc-modulus",
+                                                    "data-proportional", "calc-proportional"]))
 
         b = ttk.Frame(right); b.pack(fill="x", pady=6)
         ttk.Button(b, text="Process & Plot", command=self.run).pack(side="left")
@@ -418,6 +427,8 @@ class App(tk.Tk):
         ep.EIS_FIT = bool(g.get("eis_fit", True))
         ep.EIS_EQUAL_AXES = bool(g.get("eis_equal", True))
         ep.EIS_XMAX = num(g.get("eis_xmax", ""))
+        ep.EIS_CIRCUIT = (str(g.get("eis_circuit", "")).strip() or "R(RQ)")
+        ep.EIS_WEIGHTING = str(g.get("eis_weight", "")).strip() or "calc-modulus"
         ep.TRANSPARENCY = max(0.0, min(100.0, num(g.get("transp", "0"), 0.0)))
         tf = [x for x in (num(s) for s in str(g.get("tafel", "")).replace(";", ",").split(",")) if x is not None]
         ep.TAFEL_RANGE = (tf[0], tf[1]) if len(tf) >= 2 else None
@@ -537,7 +548,13 @@ class App(tk.Tk):
             for t in traces:
                 ft = t.get("fit")
                 n = len(t["f"].get("exclude") or ())
-                msg.append(f"{t['name']}: {n} removed" + (f", Rs = {ft['Rs']:.3f}, Rct = {ft['Rct']:.3f} ohm" if ft else ""))
+                # whatever resistances the circuit actually has, so the line stays
+                # correct for a circuit that has no R2 to call a charge transfer
+                res = ", ".join(f"{nm} = {v:.3f}" for nm, v in
+                                zip(ft["labels"], ft["p"]) if nm[0] == "R") if ft else ""
+                msg.append(f"{t['name']}: {n} removed"
+                           + (f", {res} ohm" if res else "")
+                           + (f", chi2 = {ft['chi2']:.2e}" if ft else ""))
             status.config(text="   |   ".join(msg))
             canvas.draw_idle()
 

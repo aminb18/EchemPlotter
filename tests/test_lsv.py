@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from _helpers import ep, lsv, reset
+from _helpers import ep, lsv
 
 
 class PotentialAtAChosenCurrent(unittest.TestCase):

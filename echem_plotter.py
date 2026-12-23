@@ -33,11 +33,13 @@ Requirements:  pip install numpy matplotlib openpyxl
 
 import math
 
-VERSION = "2026-12-21"               # must match echem_app.py
+VERSION = "2026-12-23"               # must match echem_app.py
 import os
 import re
 
 import numpy as np
+
+import eis_circuits
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator, FuncFormatter
 
@@ -149,9 +151,13 @@ COLORS = ["#3333ff", "#f26d6d", "#000000", "#16a34a", "#ff8c00", "#8b2be2", "#00
 # curves, so HER data gets the line at -10. Lines outside the y range are not drawn.
 REFERENCE_LINES = []
 
-# ---- EIS (Nyquist plot, as in papers: Z' vs -Z'', markers, fitted Rs + (Rct || CPE) curve) ----
+# ---- EIS (Nyquist plot, as in papers: Z' vs -Z'', markers, fitted equivalent-circuit curve) ----
 EIS_HIDE_INDUCTIVE = True         # leave out points with -Z'' < 0 (inductive high-frequency end)
-EIS_FIT = True                    # fit Rs + (Rct || CPE) and draw the fitted curve through the points
+EIS_FIT = True                    # fit an equivalent circuit and draw the fitted curve through the points
+EIS_CIRCUIT = "R(RQ)"             # circuit description code; see eis_circuits.py for the notation
+EIS_WEIGHTING = "calc-modulus"    # unit, data-modulus, calc-modulus, data-proportional, calc-proportional
+EIS_FIXED = ()                    # parameter names to hold at their starting value, e.g. ("R1",)
+EIS_START = None                  # starting values, or None to work them out from the spectrum
 EIS_EQUAL_AXES = True             # same ohms per pixel on both axes, so a semicircle looks round
 EIS_XMAX = None                   # Z' axis end (ohm); None = automatic
 EIS_MARKERS = ["s", "o", "^", "v", "D", "<", ">", "p"]
@@ -567,45 +573,31 @@ def cross_e(x, y, t, start=-1):
 
 # ------------------------------------------------------------------ processing
 def _zmodel(p, w):
-    """Rs + (Rct || CPE);  p = [Rs, Rct, log10 Q, n]."""
+    """Kept for the tests that predate the general circuit engine: Rs + (Rct || CPE)."""
     rs, rct, lq, n = p
     return rs + rct / (1 + rct * (10 ** lq) * (1j * w) ** n)
 
 
 def eis_fit(x, y, F):
-    """Least-squares fit of Rs + (Rct || CPE) to Z = x - j*y (Levenberg-Marquardt, numpy only)."""
-    w = 2 * np.pi * F
-    zd = x - 1j * y
-    wt = 1 / np.maximum(np.abs(zd), 1e-12)
-    rs0 = float(np.min(x)); rct0 = max(float(np.max(x)) - rs0, 1e-3)
-    n0 = 0.85; wp = w[int(np.argmax(y))]
-    p = np.array([rs0, rct0, np.log10(1 / (rct0 * wp ** n0)), n0])
+    """Fit the configured equivalent circuit to one spectrum.
 
-    def res(q):
-        d = (_zmodel(q, w) - zd) * wt
-        return np.concatenate([d.real, d.imag])
-    lam, r = 1e-2, res(p)
-    for _ in range(200):
-        J = np.empty((r.size, 4))
-        for k in range(4):
-            dp = np.zeros(4); dp[k] = 1e-6 * max(1.0, abs(p[k]))
-            J[:, k] = (res(p + dp) - r) / dp[k]
-        A = J.T @ J; g = J.T @ r
-        step = np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-12), -g)
-        q = p + step
-        q[3] = min(max(q[3], 0.3), 1.0); q[0] = max(q[0], 0.0); q[1] = max(q[1], 1e-6)
-        rq = res(q)
-        if rq @ rq < r @ r:
-            p, r, lam = q, rq, lam / 3
-            if np.max(np.abs(step)) < 1e-9:
-                break
-        else:
-            lam *= 4
-    fw = np.logspace(np.log10(w.max()), np.log10(w.min()), 300)
-    zf = _zmodel(p, fw)
-    err = float(np.sqrt(np.mean(r ** 2)) * 100)
-    return {"Rs": float(p[0]), "Rct": float(p[1]), "Q": float(10 ** p[2]), "n": float(p[3]), "err": err,
-            "x": zf.real, "y": -zf.imag, "f": fw / (2 * np.pi)}
+    The work is done by eis_circuits, which reads the circuit from a Circuit
+    Description Code and fits it by complex non-linear least squares.  The handful of
+    legacy keys below are filled in when the circuit contains the elements they name,
+    so the figure, the log and the exported file keep working whatever circuit is set.
+    """
+    r = eis_circuits.fit(x, y, F, cdc=EIS_CIRCUIT, weighting=EIS_WEIGHTING,
+                         p0=EIS_START, fixed=EIS_FIXED)
+    if isinstance(r, str):
+        raise ValueError(r[5:] if r.startswith("EIS: ") else r)
+    by = dict(zip(r["labels"], r["p"]))
+    r["Rs"] = by.get("R1", float("nan"))
+    r["Rct"] = by.get("R2", float("nan"))
+    r["Q"] = by.get("Q1_Y0", float("nan"))
+    r["n"] = by.get("Q1_n", float("nan"))
+    # one overall figure for the legend: the rms of the per-point residuals, in percent
+    r["err"] = float(np.sqrt(np.mean(r["res_re"] ** 2 + r["res_im"] ** 2)))
+    return r
 
 
 def process_eis(f, name):
@@ -647,8 +639,7 @@ def eis_report(t):
     ft = t.get("fit")
     if not ft:
         return ["   no fit (needs a frequency column and at least 8 points)"]
-    return [f"   Rs = {ft['Rs']:.3f} ohm    Rct = {ft['Rct']:.3f} ohm    (Rs + Rct = {ft['Rs'] + ft['Rct']:.3f} ohm)",
-            f"   CPE: Q = {ft['Q']:.4g} F s^(n-1),  n = {ft['n']:.3f}    fit error {ft['err']:.1f} %"]
+    return eis_circuits.report(ft)
 
 
 def process(f, name):
@@ -1201,9 +1192,15 @@ def export(traces_of_file):
     if ft:
         fp = base + "_EIS_fit.txt"
         with open(fp, "w", newline="") as fh:
-            fh.write("Equivalent circuit: Rs + (Rct || CPE)\r\n")
-            fh.write(f"Rs [Ohm]\t{ft['Rs']:.6g}\r\nRct [Ohm]\t{ft['Rct']:.6g}\r\n"
-                     f"Q [F s^(n-1)]\t{ft['Q']:.6g}\r\nn\t{ft['n']:.6g}\r\nfit error [%]\t{ft['err']:.3g}\r\n\r\n")
+            fh.write(f"Equivalent circuit: {ft['cdc']}\r\n")
+            fh.write(f"Weighting: {ft['weighting']}\r\n")
+            fh.write("Parameter\tValue\tStd. error\tError [%]\r\n")
+            for nm, v, e in zip(ft["labels"], ft["p"], ft["sigma"]):
+                pc = (100.0 * e / abs(v)) if (v and np.isfinite(e)) else float("nan")
+                fh.write(f"{nm}\t{v:.6g}\t{e:.3g}\t{pc:.3g}\r\n")
+            fh.write(f"chi-squared\t{ft['chi2']:.6g}\r\n"
+                     f"weighted sum of squares\t{ft['ssq']:.6g}\r\n"
+                     f"degrees of freedom\t{ft['dof']}\r\n\r\n")
             fh.write("Frequency [Hz]\tZ' fit [Ohm]\t-Z'' fit [Ohm]\r\n")
             for a, b, c in zip(ft["f"], ft["x"], ft["y"]):
                 fh.write(f"{a:.6g}\t{b:.6g}\t{c:.6g}\r\n")

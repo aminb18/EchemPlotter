@@ -6,7 +6,7 @@
   <a href="https://github.com/aminb18/EchemPlotter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aminb18/EchemPlotter?color=2f4fe0&label=release"></a>
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/aminb18/EchemPlotter?color=2f4fe0"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-2f4fe0">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-45%20passing-2f4fe0">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-80%20passing-2f4fe0">
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ substrate:
 
 ![LSV example](screenshots/lsv_example.png)
 
-Nyquist plot with the fitted Rs + (Rct ∥ CPE) response drawn through the measured points.
+Nyquist plot with the fitted equivalent-circuit response drawn through the measured points.
 The fit returns Rs = 2.9 Ω and Rct = 21.7 Ω for Sample A, and Rs = 3.1 Ω and Rct = 77.7 Ω
 for Sample B, in both cases to about 1% residual error:
 
@@ -128,11 +128,25 @@ Range trimming is applied after the baseline, so cutting a curve never changes i
 
 - Nyquist plots in publication format: Z′ against −Z″, one marker style per sample,
   equal scaling on both axes so semicircles stay round, inductive points optionally hidden
-- Equivalent-circuit fitting to Rs + (Rct ∥ CPE) by Levenberg–Marquardt, implemented
-  directly on NumPy with no SciPy dependency
+- Equivalent-circuit fitting by complex non-linear least squares, real and imaginary
+  parts together, Levenberg–Marquardt, implemented directly on NumPy with no SciPy
+  dependency
+- **Any circuit**, written as a Boukamp circuit description code: `R(RQ)` for a single
+  depressed semicircle, `R(Q[RW])` for a Randles circuit with diffusion, `R(RQ)(RQ)`
+  for two time constants, `LR(RQ)` to absorb the cable inductance. Resistors,
+  capacitors, inductors, constant phase elements, semi-infinite, finite-length and
+  finite-space Warburg elements and a Gerischer element
+- Every parameter reported with a standard error from the covariance matrix, plus
+  chi-squared and the weighted sum of squares. The error bars were checked by Monte
+  Carlo: fitting one spectrum 150 times with fresh noise, the spread of the answers
+  matched the reported errors to within a few percent
+- The five weighting schemes used in the field — unit, data- and calc-modulus, data-
+  and calc-proportional
+- Parameters can be held fixed, and a parameter whose error exceeds 30% is flagged,
+  which is the usual sign of a circuit with more elements than the spectrum supports
 - Outlier points removed by clicking them in the plot window, with undo and restore-all;
-  the fit and the reported Rs and Rct update immediately
-- Fit parameters and the fitted curve written to a `_EIS_fit.txt` report
+  the fit updates immediately
+- Fit parameters, their errors and the fitted curve written to a `_EIS_fit.txt` report
 
 ### Output
 
@@ -152,7 +166,7 @@ Range trimming is applied after the baseline, so cutting a curve never changes i
 python tests/run_all.py
 ```
 
-Forty-five tests, needing only numpy and matplotlib. Each one builds a curve from an
+Eighty tests, needing only numpy and matplotlib. Each one builds a curve from an
 equation whose answer is known in advance and checks that the engine returns it: a curve
 built with a 48 mV dec⁻¹ Tafel slope has to come back as 48, and a spectrum built from
 Rs = 2.9 Ω and Rct = 21.7 Ω has to be fitted back to those values. Sixteen of them use

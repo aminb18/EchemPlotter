@@ -24,6 +24,7 @@ whether either answer was right in the first place.
 |---|---|
 | `test_tafel.py` | Tafel slopes recovered from curves of known slope; the cathodic branch; exchange current density; transfer coefficient; the redox wave excluded; corrupt rows and current-limited tails survived; the cases that must be refused rather than guessed |
 | `test_eis.py` | Rs, Rct, Q and n recovered from spectra built from the same circuit, clean and with 2% noise |
+| `test_circuits.py` | the circuit description code parser; every element against its formula; eight circuits recovered from spectra built with known parameters; the weighting schemes; fixed parameters; and a Monte Carlo check that the reported error bars equal the real scatter of the answer |
 | `test_lsv.py` | potential at a chosen current, including the two-crossing case; the Fritsch–Carlson monotone cubic; what baseline correction does and what it reports |
 | `test_literature.py` | sixteen Tafel slopes published in two 2025–2026 review articles, and the cardinal 120 / 40 / 30 mV/dec slopes of the Volmer, Heyrovsky and Tafel mechanisms |
 
